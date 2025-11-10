@@ -1,0 +1,268 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Main.java to edit this template
+ */
+package cpuschedulingg;
+     import java.util.*;
+/**
+ *
+ * @author LG
+ */
+
+
+    /**
+     * @param args the command line arguments
+     */
+  
+
+
+class Process {
+    String id;
+    int arrivalTime, burstTime, remainingTime, completionTime, waitingTime, turnaroundTime, priority;
+
+    public Process(String id, int arrivalTime, int burstTime, int priority) {
+        this.id = id;
+        this.arrivalTime = arrivalTime;
+        this.burstTime = burstTime;
+        this.remainingTime = burstTime;
+        this.priority = priority;
+    }
+}
+
+public class CPUScheduling {
+
+    static Scanner sc = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        while (true) {
+            System.out.println("\n=== CPU Scheduling Algorithms ===");
+            System.out.println("1. First Come First Serve (FCFS)");
+            System.out.println("2. Shortest Job First (Non-Preemptive)");
+            System.out.println("3. Shortest Job First (Preemptive)");
+            System.out.println("4. Priority Scheduling (Non-Preemptive)");
+            System.out.println("5. Priority Scheduling (Preemptive)");
+            System.out.println("6. Exit");
+            System.out.print("Choose an option: ");
+            int choice = sc.nextInt();
+
+            if (choice == 6) {
+                System.out.println("Exiting program...");
+                break;
+            }
+
+            List<Process> processes = inputProcesses();
+
+            switch (choice) {
+                case 1 -> fcfs(processes);
+                case 2 -> sjfNonPreemptive(processes);
+                case 3 -> sjfPreemptive(processes);
+                case 4 -> priorityNonPreemptive(processes);
+                case 5 -> priorityPreemptive(processes);
+                default -> System.out.println("Invalid choice. Try again.");
+            }
+        }
+    }
+
+    static List<Process> inputProcesses() {
+        System.out.print("\nEnter number of processes: ");
+        int n = sc.nextInt();
+        List<Process> list = new ArrayList<>();
+
+        for (int i = 0; i < n; i++) {
+            System.out.println("\nProcess " + (i + 1) + ":");
+            System.out.print("ID: ");
+            String id = sc.next();
+            System.out.print("Arrival Time: ");
+            int at = sc.nextInt();
+            System.out.print("Burst Time: ");
+            int bt = sc.nextInt();
+            System.out.print("Priority: ");
+            int pr = sc.nextInt();
+            list.add(new Process(id, at, bt, pr));
+        }
+        return list;
+    }
+
+    // -------------------- FCFS --------------------
+    static void fcfs(List<Process> list) {
+        list.sort(Comparator.comparingInt(p -> p.arrivalTime));
+        int currentTime = 0;
+        StringBuilder gantt = new StringBuilder();
+
+        for (Process p : list) {
+            if (currentTime < p.arrivalTime) currentTime = p.arrivalTime;
+            gantt.append("| ").append(p.id).append(" ");
+            p.waitingTime = currentTime - p.arrivalTime;
+            currentTime += p.burstTime;
+            p.completionTime = currentTime;
+            p.turnaroundTime = p.completionTime - p.arrivalTime;
+        }
+
+        printResults("First Come First Serve", list, gantt.toString());
+    }
+
+    // -------------------- SJF Non-Preemptive --------------------
+    static void sjfNonPreemptive(List<Process> list) {
+        List<Process> completed = new ArrayList<>();
+        int currentTime = 0;
+        StringBuilder gantt = new StringBuilder();
+
+        while (!list.isEmpty()) {
+            int time = currentTime;
+            Process shortest = list.stream()
+                    .filter(p -> p.arrivalTime <= time)
+                    .min(Comparator.comparingInt(p -> p.burstTime))
+                    .orElse(null);
+
+            if (shortest == null) {
+                currentTime++;
+                continue;
+            }
+
+            gantt.append("| ").append(shortest.id).append(" ");
+            shortest.waitingTime = currentTime - shortest.arrivalTime;
+            currentTime += shortest.burstTime;
+            shortest.completionTime = currentTime;
+            shortest.turnaroundTime = shortest.completionTime - shortest.arrivalTime;
+
+            completed.add(shortest);
+            list.remove(shortest);
+        }
+
+        printResults("Shortest Job First (Non-Preemptive)", completed, gantt.toString());
+    }
+
+    // -------------------- SJF Preemptive --------------------
+    static void sjfPreemptive(List<Process> list) {
+        List<Process> completed = new ArrayList<>();
+        StringBuilder gantt = new StringBuilder();
+        int currentTime = 0;
+        Process current = null;
+
+        while (!list.isEmpty()) {
+            int time = currentTime;
+            Process shortest = list.stream()
+                    .filter(p -> p.arrivalTime <= time)
+                    .min(Comparator.comparingInt(p -> p.remainingTime))
+                    .orElse(null);
+
+            if (shortest == null) {
+                currentTime++;
+                continue;
+            }
+
+            if (current != shortest) {
+                gantt.append("| ").append(shortest.id).append(" ");
+            }
+
+            shortest.remainingTime--;
+            current = shortest;
+            currentTime++;
+
+            if (shortest.remainingTime == 0) {
+                shortest.completionTime = currentTime;
+                shortest.turnaroundTime = shortest.completionTime - shortest.arrivalTime;
+                shortest.waitingTime = shortest.turnaroundTime - shortest.burstTime;
+                completed.add(shortest);
+                list.remove(shortest);
+            }
+        }
+
+        printResults("Shortest Job First (Preemptive)", completed, gantt.toString());
+    }
+
+    // -------------------- Priority Non-Preemptive --------------------
+    static void priorityNonPreemptive(List<Process> list) {
+        List<Process> completed = new ArrayList<>();
+        int currentTime = 0;
+        StringBuilder gantt = new StringBuilder();
+
+        while (!list.isEmpty()) {
+            int time = currentTime;
+            Process highest = list.stream()
+                    .filter(p -> p.arrivalTime <= time)
+                    .min(Comparator.comparingInt(p -> p.priority))
+                    .orElse(null);
+
+            if (highest == null) {
+                currentTime++;
+                continue;
+            }
+
+            gantt.append("| ").append(highest.id).append(" ");
+            highest.waitingTime = currentTime - highest.arrivalTime;
+            currentTime += highest.burstTime;
+            highest.completionTime = currentTime;
+            highest.turnaroundTime = highest.completionTime - highest.arrivalTime;
+
+            completed.add(highest);
+            list.remove(highest);
+        }
+
+        printResults("Priority Scheduling (Non-Preemptive)", completed, gantt.toString());
+    }
+
+    // -------------------- Priority Preemptive --------------------
+    static void priorityPreemptive(List<Process> list) {
+        List<Process> completed = new ArrayList<>();
+        StringBuilder gantt = new StringBuilder();
+        int currentTime = 0;
+        Process current = null;
+
+        while (!list.isEmpty()) {
+            int time = currentTime;
+            Process highest = list.stream()
+                    .filter(p -> p.arrivalTime <= time)
+                    .min(Comparator.comparingInt(p -> p.priority))
+                    .orElse(null);
+
+            if (highest == null) {
+                currentTime++;
+                continue;
+            }
+
+            if (current != highest) {
+                gantt.append("| ").append(highest.id).append(" ");
+            }
+
+            highest.remainingTime--;
+            current = highest;
+            currentTime++;
+
+            if (highest.remainingTime == 0) {
+                highest.completionTime = currentTime;
+                highest.turnaroundTime = highest.completionTime - highest.arrivalTime;
+                highest.waitingTime = highest.turnaroundTime - highest.burstTime;
+                completed.add(highest);
+                list.remove(highest);
+            }
+        }
+
+        printResults("Priority Scheduling (Preemptive)", completed, gantt.toString());
+    }
+
+    // -------------------- Print Results --------------------
+    static void printResults(String title, List<Process> list, String gantt) {
+        System.out.println("\n--- " + title + " ---");
+        System.out.println("\nGantt Chart:");
+        System.out.println(gantt + "|");
+
+        System.out.printf("\n%-8s %-12s %-10s %-10s %-10s %-10s\n",
+                "ID", "Arrival", "Burst", "Priority", "Waiting", "Turnaround");
+
+        double totalWT = 0, totalTT = 0;
+        for (Process p : list) {
+            System.out.printf("%-8s %-12d %-10d %-10d %-10d %-10d\n",
+                    p.id, p.arrivalTime, p.burstTime, p.priority, p.waitingTime, p.turnaroundTime);
+            totalWT += p.waitingTime;
+            totalTT += p.turnaroundTime;
+        }
+
+        int n = list.size();
+        System.out.printf("\nAverage Waiting Time: %.2f", totalWT / n);
+        System.out.printf("\nAverage Turnaround Time: %.2f", totalTT / n);
+        System.out.println("\nCPU Utilization: 100%\n");
+    }
+}
+
+    
